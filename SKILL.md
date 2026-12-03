@@ -75,6 +75,7 @@ description: "Production-grade Rust & full-stack engineering workflow (/dev) bui
 ### 7. 跨平台运维与测试铁律（Cross-Platform Ops & Testing Integrity）
 - **跨平台全端构建**（详见 `resources/cross-platform-and-testing.md`）：
   - 本地交叉编译优先使用 **`zig` + `cargo-zigbuild`**。
+  - 跨平台脚本优先评估 **Nushell** 或 **Brush**。新建结构化流程优先考虑 Nushell，复用 Bash 脚本时优先评估 Brush，并在目标宿主验证兼容性和耗时。
   - 使用 **GitHub Actions** 自动化构建全平台产物：**Windows / Linux / macOS / Android / iOS / HarmonyOS / Web (WASM) / `no_std` MCU**。
 - **测试铁律（绝不造假过测）**：
   - 先评估并确定需求与预期效果，再写充分覆盖正常与异常边界的测试。
@@ -118,6 +119,7 @@ description: "Production-grade Rust & full-stack engineering workflow (/dev) bui
 4. **后端零 UI**：严禁在 Rust 后端代码中硬拼大段 HTML/CSS 页面作为长期方案（前后端必须解耦）。
 5. **许可证红线**：商业闭源项目引入任何 crate 或上游组件前必须核验协议，拒绝 AGPL/GPL 传染。
 6. **测试零妥协**：严禁修改测试来绕过失败（除非需求经明确确认变更）；发布前必须备份真实数据并在真实/准生产环境实测。
+7. **分支 ≤ 4**：长期分支默认 `main` / `dev` / `release` / `ci-cd`；`feat/*`、`fix/*` 合并即删，禁止堆积过期分支。
 
 ## References
 - 四原则与目录/配置/Git 检查清单：`resources/rule-of-four.md`
