@@ -8,6 +8,12 @@
   cargo zigbuild --release --target aarch64-unknown-linux-gnu.2.31
   ```
 
+### 跨平台 Shell 选型
+
+- **Nushell** 适合新建跨平台构建、测试和发布流程。优先用内建命令处理结构化数据和路径，CI 用 `nu script.nu` 显式执行。 [Nushell 安装](https://www.nushell.sh/book/installation.html)
+- **Brush** 适合保留已有 Bash 脚本语法。先在目标宿主比较退出码、引号、路径和依赖命令。Windows 仍属预览，部署前查官方兼容性。 [Brush 平台与兼容性](https://github.com/reubeno/brush#platforms)
+- 以同一构建或测试流程实测冷启动和总耗时。设备 SDK、外部工具和平台权限仍按目标宿主验证，确有依赖时保留原入口。
+
 ## 2. GitHub Actions 全平台矩阵构建
 通过 `.github/workflows/release.yml` 自动化构建并校验全平台产物，确保「一套 Rust 核心 (`no_std` 优先)，全端原生运行」：
 
