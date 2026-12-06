@@ -48,9 +48,9 @@ description: "Production-grade Rust & full-stack engineering workflow (/dev) bui
 - **及时 `git commit` + 原理文档**：每个原子功能/修复完成后及时提交，并在 Commit Message 与 `docs/` 中写明 **本次代码目标（Goal）** 与 **实现原理（Design & Why）**。
 
 ### 3. 模块化（Modularity & Hard Boundaries）
-- **前后端职责硬隔离**：
-  - **后端**：只负责数据处理、业务规则、持久化与强类型 API；**绝不在后端拼接或绘制 UI**。
-  - **前端**：只负责数据展示、交互与基础输入消毒；严格按后端 OpenAPI/类型契约做类型转换与 XSS/注入防护，禁止向后端随意传非约定类型。
+- **前后端职责硬隔离（无头 OpenAPI 3.1 REST + 独立现代前端）**：
+  - **后端**：只负责数据处理、业务规则、持久化与强类型 API；**绝不在后端拼接或绘制 UI**，也**禁止用 CLI 表单式 GUI 强行承载多步骤/实时监控类复杂应用**。后端统一通过无头 REST 服务（如 `axum` + `utoipa` + `tower-http` CORS + `with_graceful_shutdown()`）暴露标准 **OpenAPI 3.1**（`GET /openapi.json`）。
+  - **前端**：只负责数据展示、交互与基础输入消毒；按后端 OpenAPI 3.1 契约生成强类型客户端（如 `openapi-typescript`），自由组合 React/`shadcn/ui`、Vue、Tauri 或移动端壳，严禁向后端随意传非约定类型。
 - **Cargo Workspace 细粒度拆分 + 多二进制独立部署（防单点重启）**：
   - 将纯领域核心（`*-core`）、协议适配、存储层、上游客户端与薄 HTTP 路由层分离，隔离重依赖，确保日常增量编译控制在 **2–5 秒**。
   - **多二进制职责隔离**：生产级系统禁止把所有业务揉成单一巨石二进制；按变更频率与故障域拆分为多个独立可执行文件（如 `relay-gateway` 转发数据面、`relay-admin` 管理/同步控制面、`relay-billing` 计费账本、`relay-worker` 异步巡检/生图/浏览器任务），通过本地反向代理（如 Pingap）按路径路由、各自独立 systemd 进程 + `with_graceful_shutdown()` 优雅摘流，**改一个模块只编译并重启对应二进制，绝不导致全站中断或全量慢编译**。
@@ -72,11 +72,21 @@ description: "Production-grade Rust & full-stack engineering workflow (/dev) bui
 - **禁止重造已有成熟轮子，优先对标成熟开源实现**：动工前先调研同领域高星开源项目架构与 **`https://lib.rs` / npm 头部成熟生态库**（如 `tower` / `tower_governor` / `tower-http`、标准流式解析与可视化组件库等），直接借鉴并复用成熟工程范式，杜绝手写简陋替代品。
 - **选型标准**：综合 **下载量 + 维护活跃度 + 需求匹配度 + 许可证（MIT/Apache-2.0 优先）** 最小化引入；**优先选择 `no_std` 友好、零重依赖的 crate**。
 
-### 7. 跨平台运维与测试铁律（Cross-Platform Ops & Testing Integrity）
-- **跨平台全端构建**（详见 `resources/cross-platform-and-testing.md`）：
-  - 本地交叉编译优先使用 **`zig` + `cargo-zigbuild`**。
+### 7. 跨平台运维、跨端交付 7 条硬线与测试铁律（Cross-Platform Ops, Delivery & Testing Integrity）
+- **跨平台全端构建规范**（详见 `resources/cross-platform-and-testing.md`）：
+  - **纯 Rust TLS & 零 C 依赖**：跨平台网络层默认使用 **`rustls-tls`**（禁止默认链接系统 OpenSSL），保证 Linux musl / Windows / macOS / Android / OHOS 零痛交叉编译。
+  - **本地交叉编译与去重型 IDE**：桌面/服务端优先 **`zig` + `cargo-zigbuild`**；Android / OHOS 优先 **纯 CLI 工具链（`gradle` + `adb` + `cargo-ndk` / Tauri 2.0 Mobile）**，共享同一份 `*-core` Rust 内核，禁止多语言重复封装 API。
   - 跨平台脚本优先评估 **Nushell** 或 **Brush**。新建结构化流程优先考虑 Nushell，复用 Bash 脚本时优先评估 Brush，并在目标宿主验证兼容性和耗时。
-  - 使用 **GitHub Actions** 自动化构建全平台产物：**Windows / Linux / macOS / Android / iOS / HarmonyOS / Web (WASM) / `no_std` MCU**。
+  - **CI 全平台矩阵与 `cargo binstall` 分发**：使用 **GitHub Actions** 自动化构建 **Windows / Linux / macOS / Android / iOS / HarmonyOS / Web (WASM) / `no_std` MCU**；CLI 工具必须配置 `[package.metadata.binstall]` 且 Release 资产命名严格匹配 `{ name }-{ target }{ binary-ext }`。
+  - **`.cargo/config.toml` 目标门控**：平台专属链接参数（如 MSVC `/DEBUG:NONE`）必须放在 `[target.'cfg(...)']` 下，严禁污染全局 `[build]`。
+- **Web / 移动端 / WebView 跨端交付 7 条硬性规范**：
+  1. **禁止隐式横向滚动导航**：严禁依赖隐式横向滚动导航（尤其禁止父级 `overflow: hidden` 吞掉触摸滚动）；移动端一律用网格/换行或底部 TabBar，确保全部入口一屏可见。
+  2. **移动端核心入口保留**：移动端隐藏桌面侧栏时，侧栏内的核心表单/授权/操作项必须在主视图保留可见入口。
+  3. **移动端触控与安全区**：移动端输入框字号 `≥ 16px`、触控热区 `≥ 44px`（`min-h-11`）、底部留出 `env(safe-area-inset-bottom)` 安全区。
+  4. **多语言跟随与状态保留**：支持多语言的界面默认跟随宿主语言，提供显式选择与恢复跟随入口，切换时保留当前输入与结果；业务命令与参数标签必须经外置 `.toml` 提供完整双语，禁止英文模式残留中文。
+  5. **WebView 壳兜底铁律**：Android / 桌面 WebView 壳必须实现 `onReceivedError` 中文重试/兜底页、`onShowFileChooser` 文件上传与禁用误触缩放。
+  6. **四断点零横向溢出验收**：任何 Web UI 改动必须通过 **`320px / 390px / 768px / 1440px`** 真实浏览器零横向溢出（`scrollWidth <= innerWidth`）与明暗主题验收。
+  7. **后端零 UI + OpenAPI 3.1 契约解耦**：复杂交互应用一律采用「无头 Axum REST (`GET /openapi.json` + CORS) + 独立现代前端」，禁止把业务交互硬塞进 CLI 参数表单。
 - **测试铁律（绝不造假过测）**：
   - 先评估并确定需求与预期效果，再写充分覆盖正常与异常边界的测试。
   - **严禁通过修改测试、削弱断言来绕过失败**；仅在**确认需求变更**后才允许同步修改测试。
@@ -91,22 +101,29 @@ description: "Production-grade Rust & full-stack engineering workflow (/dev) bui
 3. **IMPLEMENT**：严格遵守四原则（≤4 字段/参数/嵌套）与零信任类型校验；后端不画 UI；为断电/断网/上游异常编写显式 Fallback 与结构化报错。
 4. **VERIFY**：跑通强类型单元测试、异常边界测试（含断连/非法输入/防刷）与最小可运行 Demo。
 5. **COMMIT & DOC**：及时 `git commit`，同步更新 `docs/` 说明本次代码目标与实现原理。
+6. **PUSH → CI/CD → MERGE TO MAIN（交付闭环硬要求）**：
+   - 所有任务在 `feat/*`（或 `fix/*` / `chore/*`）分支完成并本地验证后，**必须立即 `git push -u origin <branch>` 并创建指向 `main` 的 PR**；
+   - **等待 GitHub Actions CI/CD 全部通过（全绿）**；
+   - **CI/CD 通过后立即合并（merge）到 `main` 并删除已合并的短生命周期分支**。不得把已完成工作遗留在本地未 push，也不得绕过 CI/CD 直接推 `main`。
 
 ---
 
 ## Branch & Release Policy（分支与发布策略）
 
+**标准交付流（强制执行）**：
+`切出 feat/* 分支` → `实现 + 本地测试` → **`git push -u origin feat/*`** → **`提 PR 到 main`** → **`等 CI/CD 全绿通过`** → **`merge 到 main` 并删除 `feat/*`**。
+
 长期分支**总数 ≤ 4**，默认只有以下角色；没有实际需求不要建空分支：
 
 | 分支 | 角色 | 规则 |
 |---|---|---|
-| `main` | 生产 / 稳定 | 只接受通过 CI 的 PR；禁止直接推送 |
-| `dev` | 集成分支 | 功能分支从这里切出、合回；日常开发基线 |
-| `release` | 发布线 | 按版本从 `dev` 切出；发布后合回 `main` 并删除 |
+| `main` | 生产 / 稳定 | **只接受通过 CI/CD 的 PR 合并**；禁止直接推送或跳过 CI 强合 |
+| `dev` | 集成分支 | 可选集成基线；无多线集成需求时直接 `feat/*` → PR → CI/CD → `main` |
+| `release` | 发布线 | 按版本切出；发布后合回 `main` 并删除 |
 | `ci-cd` | 流水线 / 自动化 | 仅当流水线需要独立分支时存在；优先用 workflow 文件 |
 
-- `feat/*`、`fix/*`、`chore/*` 是**短生命周期分支**：一个任务一支，从 `dev` 切出，PR 合并后 **24 小时内删除**。
-- 合并或迁移完成后立即删除远端分支；不得把实验、worktree、stash 当成长期分支。
+- `feat/*`、`fix/*`、`chore/*` 是**短生命周期分支**：一个任务一支，工作完成后必须 **push → 提 PR → CI/CD 全绿 → merge 到 `main`**，并在合并后 **立即（最迟 24 小时内）删除**。
+- 合并或迁移完成后立即删除远端分支；不得把实验、worktree、stash 当成长期分支，也不得把已完成代码长期滞留在未合并的 `feat/*` 分支上。
 - 远端分支超过 4 个视为流程违规：先给待删分支打 `archive/<name>-YYYYMMDD` tag，再删除分支。
 - 发布用 tag（`vX.Y.Z`）固化版本，不要长期保留 release 分支。
 
@@ -119,7 +136,8 @@ description: "Production-grade Rust & full-stack engineering workflow (/dev) bui
 4. **后端零 UI**：严禁在 Rust 后端代码中硬拼大段 HTML/CSS 页面作为长期方案（前后端必须解耦）。
 5. **许可证红线**：商业闭源项目引入任何 crate 或上游组件前必须核验协议，拒绝 AGPL/GPL 传染。
 6. **测试零妥协**：严禁修改测试来绕过失败（除非需求经明确确认变更）；发布前必须备份真实数据并在真实/准生产环境实测。
-7. **分支 ≤ 4**：长期分支默认 `main` / `dev` / `release` / `ci-cd`；`feat/*`、`fix/*` 合并即删，禁止堆积过期分支。
+7. **分支与 CI 闭环（≤ 4 长期分支）**：工作完成后必须 **push `feat/*` → 提 PR → 等 CI/CD 全绿 → merge 到 `main` → 立即删分支**；禁止跳过 CI 直推 `main`，禁止堆积未合并/过期分支。
+8. **跨端交付 7 条硬线**：严格执行「禁隐式横滑、保留核心入口、≥16px/≥44px/安全区、双语零残留、WebView 兜底、四断点零溢出、OpenAPI 3.1 前后端解耦」，任何一项不达标不得宣称前端/移动端交付完成。
 
 ## References
 - 四原则与目录/配置/Git 检查清单：`resources/rule-of-four.md`
