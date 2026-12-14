@@ -108,6 +108,13 @@ description: "Production-grade Rust & full-stack engineering workflow (/dev) bui
 
 ---
 
+## 跨平台应用交付规范
+
+- 桌面应用的 Windows 主发布产物使用 MSI，提供开始菜单入口、升级和卸载。Linux 主发布产物使用可执行 AppImage，包含 AppRun、桌面入口、图标与运行资源，列出系统依赖。macOS 使用含 .app 的 DMG。ZIP、tar.gz 只作补充。
+- Android 提供 APK，商店渠道按需提供 AAB。iOS 按签名与分发渠道提供 IPA 或 TestFlight。缺少正式签名、公证或平台验证时，明确标注测试状态。
+- 产物名包含应用名、版本、平台与架构。Release 附 SHA-256、安装说明、依赖和签名状态。签名密钥仅通过受限凭据提供。
+- CI 校验安装包结构，在目标平台验证安装、启动与资源加载。GUI 必须实际启动窗口，覆盖端口冲突和资源路径，不能只测无头模式。未验证项在交付时说明。
+
 ## Branch & Release Policy（分支与发布策略）
 
 **标准交付流（强制执行）**：
