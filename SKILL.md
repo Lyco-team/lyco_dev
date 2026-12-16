@@ -110,6 +110,9 @@ description: "Production-grade Rust & full-stack engineering workflow (/dev) bui
 
 ## 跨平台应用交付规范
 
+- **Rust CLI / TUI 可以使用 `cargo-binstall` 作为正式部署渠道**，无需为纯终端程序额外封装 GUI 安装包。提供 `cargo binstall` 一行命令、支持的 target、系统依赖和升级方式。未发布到 crates.io 时明确使用 `--git` 或 `--manifest-path`，不要声称裸包名可用。
+- `Cargo.toml` 中的 `[package.metadata.binstall]` 必须匹配真实 Release 的标签、文件名和格式，按目标提供预编译资产与 SHA-256。部署验收在空目录使用 `--strategies crate-meta-data` 禁止回退源码编译，运行 `--version` 或最小冒烟测试；未发布或未实测的目标单独标明。GUI 应用仍执行下列原生安装包规范。
+
 - 桌面应用的 Windows 主发布产物使用 MSI，提供开始菜单入口、升级和卸载。Linux 主发布产物使用可执行 AppImage，包含 AppRun、桌面入口、图标与运行资源，列出系统依赖。macOS 使用含 .app 的 DMG。ZIP、tar.gz 只作补充。
 - Android 提供 APK，商店渠道按需提供 AAB。iOS 按签名与分发渠道提供 IPA 或 TestFlight。缺少正式签名、公证或平台验证时，明确标注测试状态。
 - 产物名包含应用名、版本、平台与架构。Release 附 SHA-256、安装说明、依赖和签名状态。签名密钥仅通过受限凭据提供。

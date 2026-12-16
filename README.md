@@ -17,6 +17,10 @@
 6. **生态复用（`lib.rs` & `no_std` 优先）**：优先检索 [lib.rs](https://lib.rs)，按下载量、匹配度与许可证最小化引入 crate，`no_std` 优先。
 7. **跨平台运维与测试铁律**：本地交叉编译用 `zig` + `cargo-zigbuild`，GitHub Actions 全平台矩阵覆盖 Windows / Linux / macOS / Android / iOS / HarmonyOS / Web (WASM) / `no_std` MCU；测试锚定预期需求，严禁篡改测试绕过失败，备份真实数据后在生产级环境充分实测。
 
+## Rust 终端工具部署
+
+纯 CLI / TUI 可将 `cargo-binstall` 作为正式部署渠道，不要求打包桌面安装器或 APK。发布预编译资产、SHA-256 和可复现的命令；用 `--strategies crate-meta-data` 实测安装与启动，避免把本地编译当作二进制分发成功。详见 [跨平台应用交付规范](SKILL.md#跨平台应用交付规范)。
+
 ## 一键安装
 
 ### Linux / macOS（Bash / Zsh / fish）
